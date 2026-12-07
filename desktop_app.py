@@ -4,6 +4,7 @@ La lógica está en core.py; acá solo viven las pestañas, los hilos y los cuad
 """
 import os
 import sys
+import tempfile
 import threading
 import traceback
 import tkinter as tk
@@ -11,6 +12,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 
 import pandas as pd
 
+import actualizador
 import core
 
 if getattr(sys, 'frozen', False):
@@ -627,6 +629,91 @@ class TabReporte(ttk.Frame):
         messagebox.showinfo("Listo", "Histórico acumulado reiniciado.")
 
 
+class BarraVersion(ttk.Frame):
+    """Pie de la ventana: versión instalada y actualización desde la app (ver actualizador.py).
+    Al abrir consulta sola si hay una versión nueva; sin conexión no molesta, solo lo dice."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.release = None
+        ttk.Label(self, text=f"Versión {actualizador.VERSION}").pack(side="left", padx=10, pady=4)
+        self.lbl = ttk.Label(self, text="")
+        self.lbl.pack(side="left", padx=4)
+        self.btn = ttk.Button(self, text="Buscar actualizaciones", command=self.al_boton)
+        self.btn.pack(side="right", padx=10, pady=3)
+        self.buscar()
+
+    def _en_hilo(self, trabajo, al_terminar, al_fallar):
+        """Corre `trabajo` fuera del hilo de la ventana y entrega el resultado en él."""
+        def correr():
+            try:
+                resultado = trabajo()
+            except Exception as e:  # red caída, GitHub sin respuesta, hash que no coincide...
+                msg = str(e)  # `e` deja de existir al salir del except; el lambda corre después
+                self.after(0, lambda: al_fallar(msg))
+            else:
+                self.after(0, lambda: al_terminar(resultado))
+        self.btn.state(["disabled"])
+        threading.Thread(target=correr, daemon=True).start()
+
+    def buscar(self):
+        self.lbl.config(text="Buscando actualizaciones...")
+        self._en_hilo(actualizador.buscar, self._encontrado, self._sin_conexion)
+
+    def _encontrado(self, release):
+        self.release = release
+        self.btn.state(["!disabled"])
+        if release:
+            self.lbl.config(text=f"Hay una versión nueva: {release['version']}")
+            self.btn.config(text=f"Actualizar a {release['version']}")
+        else:
+            self.lbl.config(text="Estás usando la última versión.")
+            self.btn.config(text="Buscar actualizaciones")
+
+    def _sin_conexion(self, msg):
+        self.btn.state(["!disabled"])
+        self.lbl.config(text="No se pudo comprobar si hay actualizaciones (¿sin conexión?).")
+
+    def al_boton(self):
+        if not self.release:
+            self.buscar()
+            return
+        version = self.release['version']
+        if not getattr(sys, 'frozen', False):
+            messagebox.showinfo("Actualizar", f"Hay una versión nueva ({version}), pero la actualización desde la "
+                                              "app solo funciona en la versión instalada.")
+            return
+        if not messagebox.askyesno(
+            "Actualizar",
+            f"Se va a descargar e instalar la versión {version}. La app se cierra y vuelve a abrir sola.\n\n"
+            "Los perfiles de reglas, las facturas excluidas y el histórico se conservan. Si tenés cambios "
+            "de reglas sin guardar, cancelá y guardalos antes.\n\n¿Actualizar ahora?"
+        ):
+            return
+        carpeta = tempfile.mkdtemp(prefix="RankingVentas_")
+        self._en_hilo(lambda: actualizador.descargar(self.release, carpeta, self._progreso),
+                      self._instalar, self._fallo_descarga)
+
+    def _progreso(self, hecho, total):
+        # Llega desde el hilo de descarga, un aviso por megabyte.
+        if total and hecho % (1 << 20) < (1 << 16):
+            self.after(0, lambda: self.lbl.config(text=f"Descargando... {hecho * 100 // total} %"))
+
+    def _fallo_descarga(self, msg):
+        self.btn.state(["!disabled"])
+        self.lbl.config(text="No se pudo actualizar.")
+        messagebox.showerror("No se pudo actualizar", f"{msg}\n\nLa versión instalada quedó como estaba.")
+
+    def _instalar(self, ruta):
+        self.lbl.config(text="Instalando...")
+        try:
+            actualizador.instalar(ruta)
+        except OSError as e:
+            self._fallo_descarga(str(e))
+            return
+        self.winfo_toplevel().destroy()  # el instalador necesita la app cerrada para reemplazarla
+
+
 def main():
     root = tk.Tk()
     root.title("Ranking de Ventas")
@@ -641,6 +728,7 @@ def main():
     if "vista" in style.theme_names():
         style.theme_use("vista")
 
+    BarraVersion(root).pack(side="bottom", fill="x")  # antes que las pestañas: no la tapan al achicar
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True)
 

@@ -1,7 +1,23 @@
 # Cambios
 
 Formato: una entrada por versión publicada, la más nueva arriba. La versión es la de
-`installer/setup.iss` (`MyAppVersion`) y del tag de la release.
+`installer/setup.iss` (`MyAppVersion`), `actualizador.py` (`VERSION`) y el tag de la release.
+
+## 1.4.0 - 2026-12-07
+
+### Nuevo
+- **Actualización desde la app**: al abrir consulta si hay una versión nueva y el pie de la
+  ventana ofrece **Actualizar a x.x.x**. Descarga el instalador, comprueba su SHA-256 contra el
+  `SHA256SUMS.txt` de la release, lo instala y la app vuelve a abrir sola. Ya no hace falta bajar
+  el instalador a mano (salvo para llegar a esta versión).
+- El pie de la ventana muestra la versión instalada y el botón **Buscar actualizaciones**.
+- Sin conexión la app funciona igual. Lo único que usa la red es esa consulta y la descarga, a
+  GitHub; no se envía ningún dato de ventas ni de reglas.
+
+### Interno
+- `actualizador.py` (solo biblioteca estándar) lleva `VERSION`; una prueba controla que coincida
+  con `installer/setup.iss` y con este archivo.
+- El instalador vuelve a abrir la app también en modo silencioso.
 
 ## 1.3.1 - 2026-12-07
 

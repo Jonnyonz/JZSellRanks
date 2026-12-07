@@ -1,8 +1,8 @@
 # JZSellRanks (Ranking de Ventas)
 
 App de escritorio para Windows que arma, mes a mes, el ranking de ventas por sucursal y por
-razón social a partir del Excel exportado del ERP. Funciona sin internet ni navegador. Parte de
-**JZTech Suite**.
+razón social a partir del Excel exportado del ERP. Trabaja sin navegador y sin internet: la red
+solo se usa para avisar y bajar actualizaciones. Parte de **JZTech Suite**.
 
 - Aplica **reglas configurables** para reasignar ventas a otra sucursal o razón social (por
   vendedor, usuario creador, localidad o sucursal), guardadas en **perfiles**.
@@ -32,6 +32,23 @@ razón social a partir del Excel exportado del ERP. Funciona sin internet ni nav
 
 No hace falta instalar Python: el ejecutable trae todo. Es una app de escritorio (no usa
 servidor ni Docker) para Windows de 64 bits.
+
+### Actualizar
+
+Desde la 1.4.0 la app se actualiza sola, sin bajar el instalador a mano:
+
+- Al abrir consulta si hay una versión nueva. El pie de la ventana muestra la versión instalada
+  y, si hay otra, el botón **Actualizar a x.x.x**. También se puede pedir con **Buscar
+  actualizaciones**.
+- Al aceptar, descarga el instalador de la release, comprueba su SHA-256 contra el
+  `SHA256SUMS.txt` publicado (si no coincide, no instala nada), lo ejecuta, se cierra y vuelve a
+  abrir en la versión nueva. Los perfiles de reglas, las facturas excluidas y el histórico se
+  conservan. Conviene guardar antes los cambios de reglas.
+- Sin conexión la app funciona igual: solo avisa que no pudo comprobar.
+- Lo único que sale de la PC es la consulta a `api.github.com` y la descarga desde
+  `github.com`; no se envía ningún dato de ventas ni de reglas.
+- Para pasar de una versión anterior a la 1.4.0 hay que instalar esa una vez a mano, como
+  arriba.
 
 ---
 
@@ -143,11 +160,13 @@ número (`A00005-00012345` = letra, punto de venta, número). La clave es `tipo|
 JZSellRanks/
 ├── core.py               # Lógica: lectura del Excel, reglas, perfiles, histórico, reporte
 ├── desktop_app.py        # Interfaz Tkinter (pestañas de reporte y de reglas)
+├── actualizador.py       # Actualización desde la app (release de GitHub + SHA-256); lleva VERSION
 ├── requirements.txt      # pandas y openpyxl, fijados
 ├── RankingVentas.spec    # Configuración de PyInstaller
 ├── installer/setup.iss   # Script de Inno Setup
 ├── installer/hacer_icono.py  # Genera installer/icono.ico e icono.png (solo stdlib)
-└── tests/test_core.py    # Pruebas de core con un Excel sintético
+├── tests/test_core.py    # Pruebas de core con un Excel sintético
+└── tests/test_actualizador.py  # Pruebas de la actualización, sin red
 ```
 
 `core.py` no depende de la interfaz: `generar_reporte(ruta_excel, reglas, archivo_acumulado,
@@ -214,10 +233,13 @@ Queda `dist_desktop\RankingVentas.exe`. Después, con
 ```
 
 Queda `dist_installer\RankingVentas_Setup_<versión>.exe`. La versión se define en
-`installer\setup.iss` (`MyAppVersion`): subirla antes de cada release. Publicar:
+`installer\setup.iss` (`MyAppVersion`) y en `actualizador.py` (`VERSION`): subir las dos antes de
+cada release (una prueba falla si no coinciden entre sí y con el CHANGELOG). La release tiene
+que llevar el instalador **y** `SHA256SUMS.txt`: sin los dos, la app no ofrece la actualización.
+Publicar:
 
 ```powershell
-gh release create vX.Y.Z dist_installer\RankingVentas_Setup_X.Y.Z.exe --title "vX.Y.Z" --notes "Cambios"
+gh release create vX.Y.Z dist_installer\RankingVentas_Setup_X.Y.Z.exe dist_installer\SHA256SUMS.txt --title "vX.Y.Z" --notes "Cambios"
 ```
 
 ---

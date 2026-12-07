@@ -3,7 +3,7 @@
 ; Requiere que antes exista dist_desktop\RankingVentas.exe (ver README para el comando de PyInstaller).
 
 #define MyAppName "Ranking de Ventas"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Bazar Chef"
 #define MyAppExeName "RankingVentas.exe"
 
@@ -42,4 +42,6 @@ Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Abrir {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Abrir {#MyAppName}"; Flags: nowait postinstall
+; Sin skipifsilent: la actualización desde la app corre el instalador con /SILENT y la app tiene que
+; volver a abrirse sola al terminar.
