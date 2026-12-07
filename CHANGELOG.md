@@ -3,6 +3,16 @@
 Formato: una entrada por versión publicada, la más nueva arriba. La versión es la de
 `installer/setup.iss` (`MyAppVersion`) y del tag de la release.
 
+## 1.3.1 - 2026-12-07
+
+### Arreglos
+- Dos condiciones de una regla sobre la **misma columna** ahora son alternativas (usuario A o
+  usuario B). Antes se exigían las dos a la vez, algo que no se cumple nunca, y la regla no
+  reasignaba nada: las ventas quedaban en la sucursal de origen.
+- La rueda del mouse ya no cambia el valor de los desplegables. Al recorrer la lista de reglas
+  con la rueda, "Buscar en" pasaba sola a la columna siguiente y la regla dejaba de coincidir.
+  Ahora la rueda mueve la lista de reglas.
+
 ## 1.3.0 - 2026-12-07
 
 ### Nuevo

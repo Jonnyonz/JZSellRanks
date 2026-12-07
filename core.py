@@ -26,8 +26,8 @@ COMPARACIONES = ['contiene', 'es igual']
 # Columnas de código corto: "contiene" casi nunca es lo que se quiere (el punto 5 agarraría el 15),
 # así que la interfaz propone "es igual" al elegirlas.
 COLUMNAS_EXACTAS = ('Punto', 'Tipo', 'Letra')
-# Una regla tiene hasta tres condiciones (columna, comparación, texto) y se cumple si se cumplen
-# TODAS las que tienen texto. La primera usa los nombres de columna de siempre, así los perfiles
+# Una regla tiene hasta tres condiciones (columna, comparación, texto); cómo se combinan está en
+# mascara_regla(). La primera usa los nombres de columna de siempre, así los perfiles
 # guardados por versiones anteriores siguen cargando igual (comparación vacía = "contiene").
 CONDICIONES = [
     ('Columna a Buscar', 'Comparación', 'Contiene el Texto'),
@@ -157,10 +157,12 @@ def _coincide(df, col, comparacion, texto):
 
 
 def mascara_regla(df, regla):
-    """Filas de df que cumplen TODAS las condiciones con texto de la regla (y la sucursal de origen,
-    si la tiene). None si la regla no tiene ninguna condición o nombra una columna que el Excel no
-    trae: en ese caso la regla no se aplica, en vez de aplicarse a más filas de las pedidas."""
-    mask = None
+    """Filas de df que cumplen las condiciones con texto de la regla (y la sucursal de origen, si la
+    tiene). Columnas distintas se exigen todas; dos condiciones sobre la MISMA columna son
+    alternativas (usuario A o usuario B), porque exigir las dos no coincidiría nunca.
+    None si la regla no tiene ninguna condición o nombra una columna que el Excel no trae: en ese
+    caso la regla no se aplica, en vez de aplicarse a más filas de las pedidas."""
+    por_columna = {}
     for c_col, c_comp, c_texto in CONDICIONES:
         col, comp, texto = (str(regla.get(c, '')).strip() for c in (c_col, c_comp, c_texto))
         if not texto:
@@ -168,6 +170,9 @@ def mascara_regla(df, regla):
         if col not in df.columns:
             return None
         coincide = _coincide(df, col, comp, texto)
+        por_columna[col] = por_columna[col] | coincide if col in por_columna else coincide
+    mask = None
+    for coincide in por_columna.values():
         mask = coincide if mask is None else mask & coincide
     suc_ori = str(regla.get('Sucursal Origen (Opcional)', '')).strip()
     if mask is not None and suc_ori:

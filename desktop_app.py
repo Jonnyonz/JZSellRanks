@@ -145,7 +145,8 @@ class TabReglas(ttk.Frame):
             text="Agrega a qué Sucursal / Razón Social pertenece cada registro para el reporte agrupado. "
                  "Los campos con flecha sugieren valores detectados en el último Excel que cargaste. "
                  "Con \"+ Y\" una regla suma otra condición (hasta tres) y se aplica solo a las ventas que "
-                 "cumplen todas; una condición sin texto no cuenta.",
+                 "cumplen todas; si dos condiciones miran la misma columna (por ejemplo, dos usuarios) alcanza "
+                 "con una de ellas. Una condición sin texto no cuenta.",
             wraplength=1000
         ).pack(anchor="w", padx=10, pady=(8, 4))
 
@@ -169,6 +170,17 @@ class TabReglas(ttk.Frame):
 
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
+
+        # Por defecto la rueda del mouse sobre un desplegable le cambia el valor: al recorrer la
+        # lista de reglas se alteraban solas ("Buscar en" pasaba a la columna siguiente). La rueda
+        # ahora mueve la lista y nunca cambia un desplegable, en ninguna pestaña.
+        def rueda(event):
+            if str(event.widget).startswith(str(self.frame_filas)) or event.widget is canvas:
+                if self.frame_filas.winfo_height() > canvas.winfo_height():
+                    canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+            return "break"
+        self.bind_class("TCombobox", "<MouseWheel>", rueda)
+        canvas.bind("<MouseWheel>", rueda)
 
         botones = ttk.Frame(self)
         botones.pack(fill="x", padx=10, pady=6)

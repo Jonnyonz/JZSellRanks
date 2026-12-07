@@ -178,6 +178,21 @@ class TestCore(unittest.TestCase):
         _, _, acumulado = self.generar(filas, core.cargar_reglas(ruta))
         self.assertAlmostEqual(acumulado.set_index('Sucursal')[core.COL_TOTAL]['CANAL WEB'], 1100)
 
+    def test_dos_condiciones_sobre_la_misma_columna_son_alternativas(self):
+        # Punto 20 facturado por cualquiera de dos usuarios: un usuario no puede ser los dos a la vez.
+        filas = [
+            fila('PAVON', 'Alfa SRL - Empresa', total=1000, usuario='Ana Uno', documento='A00020-00000001'),
+            fila('PAVON', 'Alfa SRL - Empresa', total=100, usuario='Beto Dos', documento='A00020-00000002'),
+            fila('PAVON', 'Alfa SRL - Empresa', total=10, usuario='Otro', documento='A00020-00000003'),
+            fila('PAVON', 'Alfa SRL - Empresa', total=1, usuario='Ana Uno', documento='A00021-00000004'),
+        ]
+        regla = ['PAVON', 'Localidad Documento', '00020-', 'CANAL', '', 'contiene',
+                 'Usuario Creador', 'es igual', 'Ana Uno', 'Usuario Creador', 'es igual', 'Beto Dos']
+        _, _, acumulado = self.generar(filas, reglas(regla))
+        por_sucursal = acumulado.set_index('Sucursal')[core.COL_TOTAL]
+        self.assertAlmostEqual(por_sucursal['CANAL'], 1100)
+        self.assertAlmostEqual(por_sucursal['PAVON'], 11)
+
     def test_regla_con_columna_que_el_excel_no_trae_no_se_aplica(self):
         regla = ['', 'Vendedor', 'Vendedor A', 'EXCLUIR', '', '', 'No Existe', '', 'x']
         _, _, acumulado = self.generar([fila('CENTRO', 'Alfa SRL - Empresa')], reglas(regla))

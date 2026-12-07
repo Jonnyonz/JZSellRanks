@@ -76,7 +76,9 @@ indica) y la razón social R (si se indica)*.
 - **Varias condiciones**: el botón **+ Y** suma otra condición a la regla, hasta tres. La regla
   se aplica solo a las ventas que cumplen **todas** (por ejemplo, *Usuario Creador contiene
   "ana" y además Punto es igual a 5 → sucursal "CANAL WEB"*). Una condición sin texto no cuenta.
-  Para "una u otra", usar dos reglas.
+  Si dos condiciones miran la **misma columna** son alternativas: *Punto es igual a 20 y además
+  Usuario Creador es igual a "Ana" y además Usuario Creador es igual a "Beto"* toma el punto 20
+  facturado por cualquiera de los dos.
 - Si se deja vacío "Nueva Sucursal", la sucursal no cambia (solo se reasigna la razón social).
 - Se aplican **en orden**, de arriba hacia abajo: una regla ve el resultado de las anteriores.
 - Asignar la sucursal **`EXCLUIR`** (en mayúsculas) saca esas ventas del reporte.
