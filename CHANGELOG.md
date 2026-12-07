@@ -3,6 +3,29 @@
 Formato: una entrada por versión publicada, la más nueva arriba. La versión es la de
 `installer/setup.iss` (`MyAppVersion`) y del tag de la release.
 
+## 1.3.0 - 2026-12-07
+
+### Nuevo
+- **Reglas con varias condiciones**: el botón **+ Y** suma otra condición a una regla (hasta
+  tres) y la regla se aplica solo a las ventas que cumplen todas. Sirve, por ejemplo, para un
+  usuario que factura en un punto de venta puntual para un canal.
+- **Más campos para buscar** en las reglas: punto de venta, tipo (FCV, NCV, NDV), letra, cliente
+  (razón social) y CUIT del cliente.
+- **Comparar por "contiene" o "es igual"**. Con "es igual" el punto de venta se compara por
+  número (`5` es `00005` y no agarra el `15`); al elegir punto, tipo o letra la app lo propone.
+- Los perfiles guardados con versiones anteriores siguen funcionando sin tocarlos.
+
+### Arreglos
+- Un texto de regla que es solo un número (por ejemplo `5`) ya no puede volver como `5.0` al
+  recargar el perfil.
+- Las celdas vacías del Excel ya no coinciden con textos como "na" o "nan".
+- Una regla que nombra una columna que el Excel no trae no se aplica (antes pasaba lo mismo con
+  la única condición; ahora vale para cualquiera de las tres).
+
+### Interno
+- `core.mascara_regla()` devuelve las filas que cumple una regla; `generar_reporte()` la usa.
+- La ventana abre más ancha (1080 px) para que entre la columna de comparación.
+
 ## 1.2.0 - 2026-11-03
 
 ### Nuevo

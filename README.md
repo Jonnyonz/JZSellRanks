@@ -60,14 +60,23 @@ Los montos que no son números se toman como 0.
 
 ### 2. Las reglas (pestaña "Reglas y Razones Sociales")
 
-Cada regla dice: *si la columna X **contiene** el texto T (sin distinguir mayúsculas),
-opcionalmente solo cuando la sucursal actual es S, asignar la sucursal A (si se indica) y la
-razón social R (si se indica)*.
+Cada regla dice: *si la columna X **contiene** (o **es igual** a) el texto T, sin distinguir
+mayúsculas, opcionalmente solo cuando la sucursal actual es S, asignar la sucursal A (si se
+indica) y la razón social R (si se indica)*.
 
 - La columna X puede ser `Vendedor`, `Usuario Creador`, `Localidad Documento`, `Sucursal` o
   `Razon Social Empresa - Division`. Esta última es la razón social tal como viene del ERP,
   **con la división**: sirve para separar las ventas "Empresa" de las "Prueba" de una misma
   sucursal (por ejemplo, *contiene "Prueba" → sucursal "CENTRO PRUEBA"*).
+- También puede ser un dato que la app arma de cada comprobante: `Punto` (punto de venta),
+  `Tipo` (FCV, NCV, NDV), `Letra`, `Cliente` (razón social del cliente) y `CUIT Cliente`.
+- **Comparar**: "contiene" o "es igual". Con "es igual" el punto de venta se compara por número
+  (`5` es lo mismo que `00005`, y no agarra el `15`). Al elegir `Punto`, `Tipo` o `Letra` la app
+  propone "es igual".
+- **Varias condiciones**: el botón **+ Y** suma otra condición a la regla, hasta tres. La regla
+  se aplica solo a las ventas que cumplen **todas** (por ejemplo, *Usuario Creador contiene
+  "ana" y además Punto es igual a 5 → sucursal "CANAL WEB"*). Una condición sin texto no cuenta.
+  Para "una u otra", usar dos reglas.
 - Si se deja vacío "Nueva Sucursal", la sucursal no cambia (solo se reasigna la razón social).
 - Se aplican **en orden**, de arriba hacia abajo: una regla ve el resultado de las anteriores.
 - Asignar la sucursal **`EXCLUIR`** (en mayúsculas) saca esas ventas del reporte.
@@ -159,7 +168,7 @@ guardan en **`%APPDATA%\RankingVentas\`**, sin importar dónde esté instalado e
 | Archivo | Contenido |
 |---|---|
 | `datos_acumulados.csv` | Histórico mensual por sucursal (lo que alimenta el reporte acumulado) |
-| `perfiles_reglas\<perfil>.csv` | Reglas de cada perfil. Columnas: `Sucursal Origen (Opcional)`, `Columna a Buscar`, `Contiene el Texto`, `Asignar a Sucursal`, `Asignar a Razón Social` |
+| `perfiles_reglas\<perfil>.csv` | Reglas de cada perfil. Columnas: `Sucursal Origen (Opcional)`, `Columna a Buscar`, `Contiene el Texto`, `Asignar a Sucursal`, `Asignar a Razón Social`, y desde la 1.3.0 `Comparación`, `Columna 2`, `Comparación 2`, `Texto 2`, `Columna 3`, `Comparación 3`, `Texto 3` (los perfiles de versiones anteriores, sin esas columnas, se leen igual) |
 | `facturas_excluidas.csv` | Facturas excluidas a mano. Columnas: `Clave` (`tipo\|documento`), `Tipo`, `Documento`, `Fecha`, `Cliente`, `Sucursal`, `Total`, `Motivo`, `Excluida el` |
 
 En el primer uso se crea el perfil `Default` (a partir de un `reglas_parametrizacion.csv`

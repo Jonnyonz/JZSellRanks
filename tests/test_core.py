@@ -53,7 +53,9 @@ def fila(sucursal, rs, total=121.0, fecha='2026-08-15', vendedor='Vendedor A', u
 
 
 def reglas(*filas):
-    return pd.DataFrame(list(filas), columns=core.COLUMNAS_CSV_REGLAS)
+    """Cada fila trae las cinco columnas de siempre; las de condiciones extra son opcionales."""
+    n = len(core.COLUMNAS_CSV_REGLAS)
+    return pd.DataFrame([list(f) + [''] * (n - len(f)) for f in filas], columns=core.COLUMNAS_CSV_REGLAS)
 
 
 class TestCore(unittest.TestCase):
@@ -151,6 +153,35 @@ class TestCore(unittest.TestCase):
         self.assertAlmostEqual(por_sucursal.loc['CENTRO PRUEBA', core.COL_TOTAL], 100)
         self.assertEqual(por_sucursal.loc['CENTRO PRUEBA', 'Razón Social'], 'Beta SA')
         self.assertEqual(por_sucursal.loc['CENTRO', 'Razón Social'], 'Alfa SRL')
+
+    def test_regla_con_varias_condiciones_exige_todas(self):
+        # Caso real: un usuario que factura en un punto de venta puntual para un canal.
+        filas = [
+            fila('CENTRO', 'Alfa SRL - Empresa', total=1000, usuario='ana.web', documento='A00005-00000001'),
+            fila('CENTRO', 'Alfa SRL - Empresa', total=100, usuario='ana.web', documento='A00015-00000002'),
+            fila('CENTRO', 'Alfa SRL - Empresa', total=10, usuario='otro', documento='A00005-00000003'),
+        ]
+        #            origen, columna 1,        texto 1, sucursal, rs, comp 1,    columna 2, comp 2,    texto 2
+        regla = ['', 'Usuario Creador', 'ANA', 'CANAL WEB', '', 'contiene', 'Punto', 'es igual', '5']
+        _, _, acumulado = self.generar(filas, reglas(regla))
+        por_sucursal = acumulado.set_index('Sucursal')[core.COL_TOTAL]
+        self.assertAlmostEqual(por_sucursal['CANAL WEB'], 1000, msg='solo usuario ana + punto 5 (no el 15)')
+        self.assertAlmostEqual(por_sucursal['CENTRO'], 110)
+
+        # El perfil pasa por el CSV sin que el "5" vuelva como 5.0, y un perfil viejo (cinco
+        # columnas, sin comparación) sigue siendo "contiene".
+        ruta = os.path.join(self.tmp.name, 'perfil.csv')
+        core.guardar_reglas(reglas(regla), ruta)
+        self.assertEqual(core.cargar_reglas(ruta)['Texto 2'].tolist(), ['5'])
+        pd.DataFrame([['', 'Usuario Creador', 'ana', 'CANAL WEB', '']],
+                     columns=core.COLUMNAS_CSV_REGLAS[:5]).to_csv(ruta, index=False)
+        _, _, acumulado = self.generar(filas, core.cargar_reglas(ruta))
+        self.assertAlmostEqual(acumulado.set_index('Sucursal')[core.COL_TOTAL]['CANAL WEB'], 1100)
+
+    def test_regla_con_columna_que_el_excel_no_trae_no_se_aplica(self):
+        regla = ['', 'Vendedor', 'Vendedor A', 'EXCLUIR', '', '', 'No Existe', '', 'x']
+        _, _, acumulado = self.generar([fila('CENTRO', 'Alfa SRL - Empresa')], reglas(regla))
+        self.assertEqual(acumulado['Sucursal'].tolist(), ['CENTRO'])
 
     def test_regla_sin_sucursal_destino_conserva_la_sucursal(self):
         df_reglas = reglas(['', core.COL_RAZON_SOCIAL_ERP, 'Prueba', '', 'Beta SA'])

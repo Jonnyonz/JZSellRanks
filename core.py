@@ -19,10 +19,25 @@ COL_IVA = 'IVA IVA'
 # cruda del ERP (con la división " - Empresa" / " - Prueba"), así una regla puede distinguir
 # las dos divisiones de una misma sucursal (ej. contiene "Prueba").
 COL_RAZON_SOCIAL_ERP = 'Razon Social Empresa - Division'
-COLUMNAS_REGLA = ['Vendedor', 'Usuario Creador', 'Localidad Documento', 'Sucursal', COL_RAZON_SOCIAL_ERP]
+# 'Punto', 'Tipo', 'Letra', 'Cliente' y 'CUIT Cliente' no vienen del ERP: los arma leer_erp().
+COLUMNAS_REGLA = ['Vendedor', 'Usuario Creador', 'Localidad Documento', 'Sucursal', COL_RAZON_SOCIAL_ERP,
+                  'Punto', 'Tipo', 'Letra', 'Cliente', 'CUIT Cliente']
+COMPARACIONES = ['contiene', 'es igual']
+# Columnas de código corto: "contiene" casi nunca es lo que se quiere (el punto 5 agarraría el 15),
+# así que la interfaz propone "es igual" al elegirlas.
+COLUMNAS_EXACTAS = ('Punto', 'Tipo', 'Letra')
+# Una regla tiene hasta tres condiciones (columna, comparación, texto) y se cumple si se cumplen
+# TODAS las que tienen texto. La primera usa los nombres de columna de siempre, así los perfiles
+# guardados por versiones anteriores siguen cargando igual (comparación vacía = "contiene").
+CONDICIONES = [
+    ('Columna a Buscar', 'Comparación', 'Contiene el Texto'),
+    ('Columna 2', 'Comparación 2', 'Texto 2'),
+    ('Columna 3', 'Comparación 3', 'Texto 3'),
+]
 COLUMNAS_CSV_REGLAS = [
     'Sucursal Origen (Opcional)', 'Columna a Buscar', 'Contiene el Texto',
-    'Asignar a Sucursal', 'Asignar a Razón Social'
+    'Asignar a Sucursal', 'Asignar a Razón Social',
+    'Comparación', 'Columna 2', 'Comparación 2', 'Texto 2', 'Columna 3', 'Comparación 3', 'Texto 3',
 ]
 
 # El export "Resumido" del ERP intercala dos tipos de fila y cada columna tiene dos sentidos:
@@ -130,9 +145,40 @@ def reglas_por_defecto():
     })
 
 
+def _coincide(df, col, comparacion, texto):
+    """Filas en las que la columna cumple la condición, sin distinguir mayúsculas. En 'es igual',
+    el punto de venta se compara por número (00005 == 5)."""
+    valores = df[col].fillna('').astype(str).str.strip()
+    if comparacion != 'es igual':
+        return valores.str.contains(texto, case=False, regex=False)
+    if col == 'Punto':
+        return valores.str.lstrip('0') == texto.lstrip('0')
+    return valores.str.upper() == texto.upper()
+
+
+def mascara_regla(df, regla):
+    """Filas de df que cumplen TODAS las condiciones con texto de la regla (y la sucursal de origen,
+    si la tiene). None si la regla no tiene ninguna condición o nombra una columna que el Excel no
+    trae: en ese caso la regla no se aplica, en vez de aplicarse a más filas de las pedidas."""
+    mask = None
+    for c_col, c_comp, c_texto in CONDICIONES:
+        col, comp, texto = (str(regla.get(c, '')).strip() for c in (c_col, c_comp, c_texto))
+        if not texto:
+            continue
+        if col not in df.columns:
+            return None
+        coincide = _coincide(df, col, comp, texto)
+        mask = coincide if mask is None else mask & coincide
+    suc_ori = str(regla.get('Sucursal Origen (Opcional)', '')).strip()
+    if mask is not None and suc_ori:
+        mask &= df['Sucursal'].astype(str).str.upper() == suc_ori.upper()
+    return mask
+
+
 def cargar_reglas(archivo_reglas):
     if os.path.exists(archivo_reglas):
-        df = pd.read_csv(archivo_reglas).fillna('')
+        # dtype=str: un texto como "5" (punto de venta) no debe volver como 5.0.
+        df = pd.read_csv(archivo_reglas, dtype=str).fillna('')
         for col in COLUMNAS_CSV_REGLAS:
             if col not in df.columns:
                 df[col] = ''
@@ -147,7 +193,7 @@ def guardar_reglas(df_reglas, archivo_reglas):
 def cargar_reglas_archivo(ruta):
     """Como cargar_reglas, pero sin datos de ejemplo: si no existe el archivo, devuelve una tabla vacía."""
     if os.path.exists(ruta):
-        df = pd.read_csv(ruta).fillna('')
+        df = pd.read_csv(ruta, dtype=str).fillna('')
         for col in COLUMNAS_CSV_REGLAS:
             if col not in df.columns:
                 df[col] = ''
@@ -289,15 +335,10 @@ def generar_reporte(ruta_excel, df_reglas, archivo_acumulado="datos_acumulados.c
 
     # APLICAR REGLAS
     for _, row in df_reglas.iterrows():
-        suc_ori, col, texto, nueva_suc, nueva_rs = map(
-            lambda x: str(x).strip(),
-            [row.get('Sucursal Origen (Opcional)', ''), row['Columna a Buscar'], row['Contiene el Texto'],
-             row['Asignar a Sucursal'], row.get('Asignar a Razón Social', '')]
-        )
-        if col in df.columns and texto:
-            mask = df[col].astype(str).str.contains(texto, case=False, na=False, regex=False)
-            if suc_ori:
-                mask &= (df['Sucursal'].astype(str).str.upper() == suc_ori.upper())
+        nueva_suc = str(row.get('Asignar a Sucursal', '')).strip()
+        nueva_rs = str(row.get('Asignar a Razón Social', '')).strip()
+        mask = mascara_regla(df, row)
+        if mask is not None:
             if nueva_suc:
                 df.loc[mask, 'Sucursal'] = nueva_suc
             if nueva_rs:

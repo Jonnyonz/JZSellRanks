@@ -41,8 +41,6 @@ class FilaRegla(ttk.Frame):
         valores = valores or {}
 
         self.var_origen = tk.StringVar(value=valores.get('Sucursal Origen (Opcional)', ''))
-        self.var_columna = tk.StringVar(value=valores.get('Columna a Buscar', core.COLUMNAS_REGLA[0]))
-        self.var_texto = tk.StringVar(value=valores.get('Contiene el Texto', ''))
         self.var_nueva_suc = tk.StringVar(value=valores.get('Asignar a Sucursal', ''))
         self.var_nueva_rs = tk.StringVar(value=valores.get('Asignar a Razón Social', ''))
 
@@ -51,34 +49,74 @@ class FilaRegla(ttk.Frame):
             values=self.tab_reglas.valores_detectados.get('Sucursal', []))
         self.combo_origen.grid(row=0, column=0, padx=2, pady=1, sticky="ew")
 
-        ttk.Combobox(self, textvariable=self.var_columna, values=core.COLUMNAS_REGLA, width=28, state="readonly").grid(
-            row=0, column=1, padx=2, pady=1, sticky="ew")
-
-        self.combo_texto = ttk.Combobox(self, textvariable=self.var_texto, width=22)
-        self.combo_texto['postcommand'] = lambda: self.combo_texto.configure(
-            values=self.tab_reglas.valores_detectados.get(self.var_columna.get(), []))
-        self.combo_texto.grid(row=0, column=2, padx=2, pady=1, sticky="ew")
+        # Hasta tres condiciones, una por renglón: la primera siempre a la vista, las otras
+        # aparecen con "+ Y" (o si el perfil guardado ya las trae). Sin texto, no cuentan.
+        self.condiciones = []  # (var_columna, var_comparacion, var_texto, [widgets del renglón])
+        for i, (c_col, c_comp, c_texto) in enumerate(core.CONDICIONES):
+            self._crear_condicion(i, valores.get(c_col, ''), valores.get(c_comp, ''), valores.get(c_texto, ''))
 
         self.combo_nueva_suc = ttk.Combobox(self, textvariable=self.var_nueva_suc, width=18)
         self.combo_nueva_suc['postcommand'] = lambda: self.combo_nueva_suc.configure(
             values=self.tab_reglas.opciones_sucursal_destino())
-        self.combo_nueva_suc.grid(row=0, column=3, padx=2, pady=1, sticky="ew")
+        self.combo_nueva_suc.grid(row=0, column=4, padx=2, pady=1, sticky="ew")
 
         self.combo_nueva_rs = ttk.Combobox(self, textvariable=self.var_nueva_rs, width=18)
         self.combo_nueva_rs['postcommand'] = lambda: self.combo_nueva_rs.configure(
             values=self.tab_reglas.opciones_razon_social_destino())
-        self.combo_nueva_rs.grid(row=0, column=4, padx=2, pady=1, sticky="ew")
+        self.combo_nueva_rs.grid(row=0, column=5, padx=2, pady=1, sticky="ew")
 
-        ttk.Button(self, text="X", width=3, command=lambda: on_delete(self)).grid(row=0, column=5, padx=2, pady=1)
+        self.btn_mas = ttk.Button(self, text="+ Y", width=4, command=self.mostrar_otra_condicion)
+        self.btn_mas.grid(row=0, column=6, padx=2, pady=1)
+        ttk.Button(self, text="X", width=3, command=lambda: on_delete(self)).grid(row=0, column=7, padx=2, pady=1)
+
+        self.visibles = 1
+        while self.visibles < len(self.condiciones) and any(
+                c[2].get().strip() for c in self.condiciones[self.visibles:]):
+            self.mostrar_otra_condicion()
+
+    def _crear_condicion(self, i, columna, comparacion, texto):
+        var_col = tk.StringVar(value=columna if columna in core.COLUMNAS_REGLA else core.COLUMNAS_REGLA[0])
+        var_comp = tk.StringVar(value=comparacion if comparacion in core.COMPARACIONES else core.COMPARACIONES[0])
+        var_texto = tk.StringVar(value=texto)
+
+        combo_col = ttk.Combobox(self, textvariable=var_col, values=core.COLUMNAS_REGLA, width=26, state="readonly")
+        combo_col.bind("<<ComboboxSelected>>", lambda e: var_comp.set(
+            'es igual' if var_col.get() in core.COLUMNAS_EXACTAS else 'contiene'))
+        combo_comp = ttk.Combobox(self, textvariable=var_comp, values=core.COMPARACIONES, width=8, state="readonly")
+        combo_texto = ttk.Combobox(self, textvariable=var_texto, width=22)
+        combo_texto['postcommand'] = lambda: combo_texto.configure(
+            values=self.tab_reglas.valores_detectados.get(var_col.get(), []))
+        widgets = [combo_col, combo_comp, combo_texto]
+        if i:
+            widgets.append(ttk.Label(self, text="y además", anchor="e"))
+        else:
+            self._mostrar(i, widgets)
+        self.condiciones.append((var_col, var_comp, var_texto, widgets))
+
+    def _mostrar(self, i, widgets):
+        for columna, w in zip((1, 2, 3, 0), widgets):
+            w.grid(row=i, column=columna, padx=2, pady=1, sticky="ew")
+
+    def mostrar_otra_condicion(self):
+        self._mostrar(self.visibles, self.condiciones[self.visibles][3])
+        self.visibles += 1
+        if self.visibles == len(self.condiciones):
+            self.btn_mas.state(["disabled"])
 
     def a_dict(self):
-        return {
+        d = {
             'Sucursal Origen (Opcional)': self.var_origen.get().strip(),
-            'Columna a Buscar': self.var_columna.get().strip(),
-            'Contiene el Texto': self.var_texto.get().strip(),
             'Asignar a Sucursal': self.var_nueva_suc.get().strip(),
             'Asignar a Razón Social': self.var_nueva_rs.get().strip(),
         }
+        for (c_col, c_comp, c_texto), (var_col, var_comp, var_texto, _) in zip(core.CONDICIONES, self.condiciones):
+            texto = var_texto.get().strip()
+            # Una condición extra sin texto se guarda vacía: no cuenta y no reaparece al recargar.
+            vacia = not texto and c_col != 'Columna a Buscar'
+            d[c_col] = '' if vacia else var_col.get().strip()
+            d[c_comp] = '' if vacia else var_comp.get().strip()
+            d[c_texto] = texto
+        return d
 
 
 class TabReglas(ttk.Frame):
@@ -105,14 +143,16 @@ class TabReglas(ttk.Frame):
         ttk.Label(
             self,
             text="Agrega a qué Sucursal / Razón Social pertenece cada registro para el reporte agrupado. "
-                 "Los campos con flecha sugieren valores detectados en el último Excel que cargaste.",
-            wraplength=850
+                 "Los campos con flecha sugieren valores detectados en el último Excel que cargaste. "
+                 "Con \"+ Y\" una regla suma otra condición (hasta tres) y se aplica solo a las ventas que "
+                 "cumplen todas; una condición sin texto no cuenta.",
+            wraplength=1000
         ).pack(anchor="w", padx=10, pady=(8, 4))
 
         header = ttk.Frame(self)
         header.pack(fill="x", padx=10)
-        titulos = ["Sucursal Origen", "Buscar en", "Contiene el texto", "Nueva Sucursal", "Nueva Razón Social", ""]
-        anchos = [16, 28, 22, 18, 18, 3]
+        titulos = ["Sucursal Origen", "Buscar en", "Comparar", "Texto", "Nueva Sucursal", "Nueva Razón Social", ""]
+        anchos = [16, 25, 9, 22, 18, 18, 8]
         for i, (t, a) in enumerate(zip(titulos, anchos)):
             ttk.Label(header, text=t, width=a, font=("Segoe UI", 9, "bold")).grid(row=0, column=i, padx=2)
 
@@ -578,7 +618,7 @@ class TabReporte(ttk.Frame):
 def main():
     root = tk.Tk()
     root.title("Ranking de Ventas")
-    root.geometry("950x680")
+    root.geometry("1080x680")
     # Ícono de la ventana y la barra de tareas. En el exe de PyInstaller va dentro de _MEIPASS.
     ruta_icono = os.path.join(getattr(sys, '_MEIPASS', BASE_DIR), 'installer', 'icono.png')
     if os.path.exists(ruta_icono):
